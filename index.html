@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis · AI Empire</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Chakra+Petch:wght@400;600&display=swap">
+<style>
+  :root { --void:#030914; --cyan:#3fd4ff; --soft:#8be6ff; --ink:#e4f4ff; --dim:#8fb0c9; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--void) radial-gradient(900px 600px at 50% 40%, rgba(28,92,160,.35), transparent 65%);
+    color: var(--ink); font-family: "Chakra Petch", system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center;
+  }
+  .ring { width: min(60vw, 280px); aspect-ratio: 1; border-radius: 50%; border: 1px solid rgba(63,212,255,.45);
+    box-shadow: 0 0 60px rgba(63,212,255,.35), inset 0 0 60px rgba(63,212,255,.2); display: grid; place-items: center;
+    animation: pulse 4s ease-in-out infinite; }
+  .ring b { font-family: Orbitron, sans-serif; font-weight: 900; font-size: clamp(28px, 7vw, 44px); letter-spacing: .25em; margin-right: -.25em; text-shadow: 0 0 18px var(--cyan); }
+  @keyframes pulse { 50% { box-shadow: 0 0 90px rgba(63,212,255,.55), inset 0 0 80px rgba(63,212,255,.3); } }
+  h1 { margin: 0; font-family: Orbitron, sans-serif; font-size: 12px; letter-spacing: .4em; color: var(--soft); font-weight: 700; }
+  p { margin: 0; color: var(--dim); max-width: 34ch; }
+  a { color: var(--soft); }
+  @media (prefers-reduced-motion: reduce) { .ring { animation: none; } }
+</style>
+</head>
+<body>
+  <h1>AI EMPIRE · VOICE LINK</h1>
+  <div class="ring"><b>JARVIS</b></div>
+  <p>Press the talk button, allow your microphone, and just speak. Jarvis answers out loud.</p>
+  <p><a href="https://claude.ai/artifact/RnZCoxKonFFV8xk8cAjryG" target="_blank" rel="noopener">Open the command center</a></p>
+  <elevenlabs-convai agent-id="agent_4401m8fdkc11fyavq8fqkp1cdh9g"></elevenlabs-convai>
+  <script src="https://unpkg.com/@elevenlabs/convai-widget-embed" async type="text/javascript"></script>
+</body>
+</html>
