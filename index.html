@@ -2,35 +2,1010 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Jarvis · AI Empire</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Chakra+Petch:wght@400;600&display=swap">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AI Empire Command Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Chakra+Petch:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-  :root { --void:#030914; --cyan:#3fd4ff; --soft:#8be6ff; --ink:#e4f4ff; --dim:#8fb0c9; color-scheme: dark; }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
-  body {
-    background: var(--void) radial-gradient(900px 600px at 50% 40%, rgba(28,92,160,.35), transparent 65%);
-    color: var(--ink); font-family: "Chakra Petch", system-ui, sans-serif;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center;
-  }
-  .ring { width: min(60vw, 280px); aspect-ratio: 1; border-radius: 50%; border: 1px solid rgba(63,212,255,.45);
-    box-shadow: 0 0 60px rgba(63,212,255,.35), inset 0 0 60px rgba(63,212,255,.2); display: grid; place-items: center;
-    animation: pulse 4s ease-in-out infinite; }
-  .ring b { font-family: Orbitron, sans-serif; font-weight: 900; font-size: clamp(28px, 7vw, 44px); letter-spacing: .25em; margin-right: -.25em; text-shadow: 0 0 18px var(--cyan); }
-  @keyframes pulse { 50% { box-shadow: 0 0 90px rgba(63,212,255,.55), inset 0 0 80px rgba(63,212,255,.3); } }
-  h1 { margin: 0; font-family: Orbitron, sans-serif; font-size: 12px; letter-spacing: .4em; color: var(--soft); font-weight: 700; }
-  p { margin: 0; color: var(--dim); max-width: 34ch; }
-  a { color: var(--soft); }
-  @media (prefers-reduced-motion: reduce) { .ring { animation: none; } }
+/* Layout: HUD shell. Sidebar + clock bar, then a 12-col grid of glass panels around a rotating wireframe "core"; a talk bar docks at the bottom. Single committed dark look. */
+:root {
+  --void: #030914;
+  --deep: #061325;
+  --panel: rgba(9, 27, 52, 0.62);
+  --panel-solid: #0a1d38;
+  --line: rgba(64, 196, 255, 0.22);
+  --line-strong: rgba(64, 196, 255, 0.5);
+  --cyan: #3fd4ff;
+  --cyan-soft: #8be6ff;
+  --cyan-glow: rgba(63, 212, 255, 0.45);
+  --ink: #e4f4ff;
+  --ink-dim: #8fb0c9;
+  --ink-faint: #5a7892;
+  --good: #3ee6a8;
+  --warn: #ffc24b;
+  --bad: #ff6b7d;
+  --violet: #a98bff;
+  --f-brand: "Orbitron", "Chakra Petch", system-ui, sans-serif;
+  --f-ui: "Chakra Petch", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --r: 14px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  background: var(--void);
+  background-image:
+    radial-gradient(1200px 700px at 55% 18%, rgba(28, 92, 160, 0.28), transparent 60%),
+    radial-gradient(900px 600px at 10% 100%, rgba(18, 60, 120, 0.25), transparent 60%),
+    linear-gradient(rgba(63,212,255,0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(63,212,255,0.035) 1px, transparent 1px);
+  background-size: auto, auto, 32px 32px, 32px 32px;
+  color: var(--ink);
+  font-family: var(--f-ui);
+  font-size: 14px;
+  line-height: 1.45;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+.shell {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 16px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px 120px;
+  max-width: 1680px;
+  margin: 0 auto;
+}
+
+/* ---------- Sidebar ---------- */
+.side {
+  position: sticky; top: calc(16px + env(safe-area-inset-top, 0px));
+  align-self: start;
+  display: flex; flex-direction: column; gap: 14px;
+  max-height: calc(100vh - 140px);
+}
+.brand {
+  display: flex; align-items: center; gap: 12px;
+  padding: 16px 14px;
+  border: 1px solid var(--line); border-radius: var(--r);
+  background: var(--panel);
+  box-shadow: inset 0 0 30px rgba(63,212,255,0.06);
+}
+.brand-mark { width: 40px; height: 40px; flex: none; }
+.brand-name { font-family: var(--f-brand); font-weight: 900; letter-spacing: 0.22em; font-size: 17px; color: var(--ink); text-shadow: 0 0 12px var(--cyan-glow); }
+.brand-sub { font-size: 10px; letter-spacing: 0.32em; text-transform: uppercase; color: var(--cyan); }
+.nav { display: flex; flex-direction: column; gap: 4px; }
+.nav button {
+  display: flex; align-items: center; gap: 10px;
+  background: transparent; border: 1px solid transparent; border-radius: 10px;
+  padding: 10px 12px; text-align: left; color: var(--ink-dim);
+  font-weight: 500; letter-spacing: 0.02em;
+}
+.nav button svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; }
+.nav button:hover { color: var(--ink); background: rgba(63,212,255,0.06); }
+.nav button.on { color: var(--ink); border-color: var(--line-strong); background: linear-gradient(90deg, rgba(63,212,255,0.16), rgba(63,212,255,0.02)); box-shadow: 0 0 18px rgba(63,212,255,0.12); }
+.nav .count { margin-left: auto; font-family: var(--f-mono); font-size: 11px; padding: 1px 7px; border-radius: 99px; background: rgba(63,212,255,0.14); color: var(--cyan-soft); }
+.nav .count:empty { display: none; }
+.side-card { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); padding: 14px; }
+.side-card .lbl { margin-bottom: 8px; }
+.side-note { color: var(--ink-dim); font-size: 12px; }
+.ghost-btn {
+  width: 100%; margin-top: 10px; padding: 9px 12px; border-radius: 10px;
+  border: 1px solid var(--line-strong); background: rgba(63,212,255,0.06); color: var(--cyan-soft);
+  font-weight: 600; letter-spacing: 0.04em;
+}
+.ghost-btn:hover { background: rgba(63,212,255,0.14); }
+
+/* ---------- Top bar ---------- */
+.main { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 14px; border-radius: 99px; border: 1px solid var(--line);
+  background: var(--panel); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 600;
+}
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 8px var(--good); }
+.dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+.dot.bad { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+.clock { margin: 0 auto; text-align: center; }
+.clock-date { font-size: 12px; color: var(--ink-dim); letter-spacing: 0.08em; }
+.clock-time { font-family: var(--f-brand); font-weight: 700; font-size: 26px; letter-spacing: 0.08em; color: var(--cyan-soft); text-shadow: 0 0 16px var(--cyan-glow); font-variant-numeric: tabular-nums; }
+.ceo { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); }
+.ceo b { display: block; font-size: 13px; }
+.ceo small { display: block; font-size: 10px; letter-spacing: 0.18em; color: var(--cyan); text-transform: uppercase; }
+.ceo .av { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line-strong); display: grid; place-items: center; font-family: var(--f-brand); font-size: 12px; color: var(--cyan-soft); }
+
+/* ---------- Grid + panels ---------- */
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.panel {
+  position: relative; min-width: 0;
+  border: 1px solid var(--line); border-radius: var(--r);
+  background: var(--panel);
+  backdrop-filter: blur(6px);
+  padding: 16px;
+  box-shadow: inset 0 1px 0 rgba(139,230,255,0.06), 0 10px 40px rgba(0,0,0,0.25);
+  scroll-margin-top: 20px;
+}
+.panel::before, .panel::after {
+  content: ""; position: absolute; width: 14px; height: 14px; pointer-events: none;
+  border-color: var(--cyan); border-style: solid; opacity: 0.7;
+}
+.panel::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; border-top-left-radius: var(--r); }
+.panel::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; border-bottom-right-radius: var(--r); }
+.ph { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.ph h2 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--cyan-soft); }
+.ph .meta { margin-left: auto; font-size: 11px; color: var(--ink-faint); letter-spacing: 0.06em; }
+.lbl { font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+
+.c-master { grid-column: span 3; }
+.c-core { grid-column: span 6; padding: 0; overflow: hidden; min-height: 360px; }
+.c-feed { grid-column: span 3; }
+.c-fin { grid-column: span 5; }
+.c-biz { grid-column: span 3; }
+.c-ctrl { grid-column: span 4; }
+.c-act { grid-column: span 7; }
+.c-perf { grid-column: span 5; }
+
+/* Master AI */
+.mrow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(4,14,30,0.55); }
+.mrow + .mrow { margin-top: 8px; }
+.mico { width: 30px; height: 30px; flex: none; border-radius: 8px; display: grid; place-items: center; border: 1px solid var(--line-strong); background: rgba(63,212,255,0.08); }
+.mico svg { width: 16px; height: 16px; stroke: var(--cyan); fill: none; stroke-width: 1.6; }
+.mrow .k { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-faint); }
+.mrow .v { font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.mrow > div:last-child { min-width: 0; }
+.bar { height: 6px; border-radius: 99px; background: rgba(63,212,255,0.1); overflow: hidden; margin-top: 6px; }
+.bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--cyan), var(--cyan-soft)); box-shadow: 0 0 10px var(--cyan); border-radius: 99px; transition: width 0.8s ease; }
+
+/* Core */
+.core-wrap { position: relative; width: 100%; height: 100%; min-height: 360px; }
+#core { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.core-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; text-align: center; padding: 0 16px; }
+.core-title { font-family: var(--f-brand); font-weight: 900; font-size: clamp(26px, 4.2vw, 50px); letter-spacing: 0.24em; margin-right: -0.24em; color: #f2fbff; text-shadow: 0 0 18px var(--cyan), 0 0 42px rgba(63,212,255,0.55); }
+.core-sub { font-family: var(--f-brand); font-size: 12px; letter-spacing: 0.5em; margin-right: -0.5em; color: var(--cyan-soft); margin-top: 6px; }
+.core-goal { margin-top: 14px; font-family: var(--f-mono); font-size: 12px; color: var(--ink-dim); padding: 4px 12px; border: 1px solid var(--line); border-radius: 99px; background: rgba(3,9,20,0.6); }
+.core-corner { position: absolute; font-size: 10px; letter-spacing: 0.2em; color: var(--ink-faint); text-transform: uppercase; }
+.core-corner.tl { top: 14px; left: 16px; }
+.core-corner.tr { top: 14px; right: 16px; text-align: right; }
+.core-corner.bl { bottom: 14px; left: 16px; }
+.core-corner.br { bottom: 14px; right: 16px; text-align: right; }
+.core-corner b { display: block; color: var(--cyan-soft); font-family: var(--f-mono); font-weight: 500; letter-spacing: 0.04em; font-size: 12px; }
+
+/* Lists */
+.list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.item { display: flex; gap: 10px; align-items: flex-start; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: rgba(4,14,30,0.55); min-width: 0; }
+.item .body { min-width: 0; flex: 1; }
+.item .t { font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.item .s { font-size: 11px; color: var(--ink-dim); overflow-wrap: anywhere; }
+.tag { flex: none; font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; padding: 2px 7px; border-radius: 5px; border: 1px solid currentColor; color: var(--cyan); align-self: center; }
+.tag.good { color: var(--good); } .tag.warn { color: var(--warn); } .tag.bad { color: var(--bad); } .tag.vio { color: var(--violet); } .tag.dim { color: var(--ink-faint); }
+.feed { max-height: 300px; overflow-y: auto; padding-right: 4px; }
+.empty { padding: 14px; border: 1px dashed var(--line); border-radius: 10px; color: var(--ink-faint); font-size: 12px; text-align: center; }
+
+/* Finance */
+.fin { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; align-items: center; }
+.ring { position: relative; width: 170px; height: 170px; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring .lab { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.ring .pct { font-family: var(--f-brand); font-weight: 700; font-size: 28px; color: var(--cyan-soft); text-shadow: 0 0 12px var(--cyan-glow); }
+.ring .of { font-size: 10px; letter-spacing: 0.16em; color: var(--ink-faint); text-transform: uppercase; }
+.figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.fig { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(4,14,30,0.55); }
+.fig .n { font-family: var(--f-mono); font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.fig.hero { grid-column: span 2; border-color: var(--line-strong); background: linear-gradient(90deg, rgba(63,212,255,0.12), rgba(4,14,30,0.55)); }
+.fig.hero .n { font-size: 24px; color: var(--cyan-soft); }
+.fin-foot { margin-top: 12px; font-size: 11px; color: var(--ink-faint); }
+
+/* Forms */
+details.add { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+details.add summary { cursor: pointer; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; color: var(--cyan); list-style: none; display: flex; align-items: center; gap: 6px; }
+details.add summary::-webkit-details-marker { display: none; }
+details.add summary::before { content: "+"; font-family: var(--f-mono); width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid var(--line-strong); border-radius: 5px; }
+details.add[open] summary::before { content: "–"; }
+.form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.form .full { grid-column: span 2; }
+.form label { display: flex; flex-direction: column; gap: 4px; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; min-width: 0; }
+.form input, .form select, .form textarea {
+  width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
+  background: rgba(2,8,18,0.8); color: var(--ink); font-size: 13px; letter-spacing: normal; text-transform: none; font-weight: 400;
+}
+.form textarea { resize: vertical; min-height: 56px; }
+.form .check { flex-direction: row; align-items: center; gap: 8px; text-transform: none; letter-spacing: normal; font-size: 12px; color: var(--ink-dim); font-weight: 400; }
+.form .check input { width: auto; }
+.btn {
+  padding: 9px 14px; border-radius: 9px; border: 1px solid var(--cyan); background: rgba(63,212,255,0.16);
+  color: var(--ink); font-weight: 700; letter-spacing: 0.08em; font-size: 12px; text-transform: uppercase;
+}
+.btn:hover { background: rgba(63,212,255,0.28); box-shadow: 0 0 16px rgba(63,212,255,0.25); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn.ok { border-color: var(--good); background: rgba(62,230,168,0.14); }
+.btn.no { border-color: var(--bad); background: rgba(255,107,125,0.12); }
+.btn.sm { padding: 5px 10px; font-size: 10px; }
+.x { background: none; border: 0; color: var(--ink-faint); font-size: 11px; padding: 2px 4px; border-radius: 4px; }
+.x:hover { color: var(--bad); }
+
+/* Control */
+.prop { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(4,14,30,0.55); }
+.prop + .prop { margin-top: 8px; }
+.prop.pending { border-color: rgba(255,194,75,0.45); box-shadow: inset 3px 0 0 var(--warn); }
+.prop .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.prop .t { font-weight: 700; font-size: 13px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.prop .d { font-size: 12px; color: var(--ink-dim); margin: 6px 0 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.prop .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg { display: flex; gap: 4px; margin-bottom: 10px; flex-wrap: wrap; }
+.seg button { padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--ink-dim); font-size: 11px; letter-spacing: 0.08em; }
+.seg button.on { border-color: var(--cyan); color: var(--ink); background: rgba(63,212,255,0.14); }
+.ctrl-list { max-height: 360px; overflow-y: auto; padding-right: 4px; }
+
+/* Activity */
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.col h3 { margin: 0 0 8px; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-faint); font-weight: 700; display: flex; gap: 6px; align-items: center; }
+.col h3 span { font-family: var(--f-mono); color: var(--cyan-soft); }
+.task-acts { display: flex; gap: 2px; flex: none; }
+
+/* Performance */
+.perf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pcard { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(4,14,30,0.55); }
+.pcard .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pcard .hd b { font-size: 13px; letter-spacing: 0.04em; }
+.pstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.pstats div { min-width: 0; }
+.pstats .n { font-family: var(--f-mono); font-size: 16px; color: var(--ink); }
+.pstats .k { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-faint); }
+
+/* Talk bar */
+.talk {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-top: 10px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(3,9,20,0), rgba(3,9,20,0.92) 30%);
+}
+.talk-inner { max-width: 980px; margin: 0 auto; }
+.answer {
+  display: none; margin-bottom: 8px; max-height: 38vh; overflow-y: auto;
+  border: 1px solid var(--line-strong); border-radius: 12px; background: rgba(6,19,37,0.96); padding: 12px 14px;
+}
+.answer.show { display: block; }
+.msg { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg + .msg { margin-top: 10px; }
+.msg .who { font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--cyan); font-weight: 700; margin-bottom: 2px; }
+.msg.me .who { color: var(--ink-faint); }
+.answer-head { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+.talk-bar {
+  display: flex; align-items: center; gap: 10px;
+  border: 1px solid var(--cyan); border-radius: 99px; padding: 6px 6px 6px 18px;
+  background: rgba(6,19,37,0.95);
+  box-shadow: 0 0 24px rgba(63,212,255,0.28), inset 0 0 20px rgba(63,212,255,0.08);
+}
+.talk-label { font-family: var(--f-brand); font-size: 11px; letter-spacing: 0.24em; color: var(--cyan-soft); white-space: nowrap; }
+.talk-bar input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--ink); font-size: 14px; padding: 8px 0; }
+.ibtn { width: 38px; height: 38px; flex: none; border-radius: 50%; border: 1px solid var(--line-strong); background: rgba(63,212,255,0.08); display: grid; place-items: center; color: var(--cyan-soft); }
+.ibtn svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+.ibtn.on { background: var(--cyan); color: var(--void); box-shadow: 0 0 16px var(--cyan); }
+.ibtn.send { background: var(--cyan); color: var(--void); border-color: var(--cyan); }
+.ibtn[hidden] { display: none !important; }
+.wave { display: flex; gap: 2px; align-items: center; height: 18px; }
+.wave i { width: 2px; background: var(--cyan); border-radius: 2px; height: 30%; opacity: 0.7; }
+.talking .wave i { animation: wv 0.9s ease-in-out infinite; }
+.wave i:nth-child(2n) { animation-delay: 0.15s !important; } .wave i:nth-child(3n) { animation-delay: 0.3s !important; }
+@keyframes wv { 0%,100% { height: 25%; } 50% { height: 100%; } }
+
+.toast { position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 40; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--panel-solid); font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); max-width: calc(100vw - 32px); }
+.offline { padding: 10px 14px; border: 1px solid rgba(255,194,75,0.5); border-radius: 10px; color: var(--warn); background: rgba(255,194,75,0.06); font-size: 13px; }
+
+/* Responsive */
+@media (max-width: 1280px) {
+  .c-master { grid-column: span 4; } .c-core { grid-column: span 8; } .c-feed { grid-column: span 12; }
+  .c-fin { grid-column: span 7; } .c-biz { grid-column: span 5; } .c-ctrl { grid-column: span 12; }
+  .c-act { grid-column: span 12; } .c-perf { grid-column: span 12; }
+  .perf { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 960px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .side { position: static; max-height: none; }
+  .nav { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+  .nav button { white-space: nowrap; }
+  .side-card { display: none; }
+  .grid > .panel { grid-column: span 12; }
+  .perf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .clock { order: -1; width: 100%; }
+  .fin { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .figs { width: 100%; }
+  .cols { grid-template-columns: minmax(0, 1fr); }
+  .perf { grid-template-columns: minmax(0, 1fr); }
+  .form { grid-template-columns: minmax(0, 1fr); }
+  .form .full { grid-column: span 1; }
+  .talk-label { display: none; }
+  .core-corner.bl, .core-corner.br { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+.gate { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(3,9,20,0.86); backdrop-filter: blur(8px); }
+.gate-card { width: min(420px, 100%); border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--panel-solid); padding: 22px; box-shadow: 0 0 40px rgba(63,212,255,0.2); }
+.gate-note { margin: 0; font-size: 12px; color: var(--ink-dim); }
+.shell { padding-block: 16px 140px; }
 </style>
 </head>
 <body>
-  <h1>AI EMPIRE · VOICE LINK</h1>
-  <div class="ring"><b>JARVIS</b></div>
-  <p>Press the talk button, allow your microphone, and just speak. Jarvis answers out loud.</p>
-  <p><a href="https://claude.ai/artifact/RnZCoxKonFFV8xk8cAjryG" target="_blank" rel="noopener">Open the command center</a></p>
-  <elevenlabs-convai agent-id="agent_4401m8fdkc11fyavq8fqkp1cdh9g"></elevenlabs-convai>
-  <script src="https://unpkg.com/@elevenlabs/convai-widget-embed" async type="text/javascript"></script>
+
+<div class="shell">
+  <aside class="side">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="18" fill="none" stroke="#3fd4ff" stroke-opacity=".5" stroke-width="1"/>
+        <circle cx="20" cy="20" r="12.5" fill="none" stroke="#3fd4ff" stroke-width="1.6" stroke-dasharray="4 3"/>
+        <path d="M13 26 L20 12 L27 26 M16 21 H24" fill="none" stroke="#e4f4ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="20" cy="20" r="2" fill="#8be6ff"/>
+      </svg>
+      <div>
+        <div class="brand-name">AI EMPIRE</div>
+        <div class="brand-sub">Command Center</div>
+      </div>
+    </div>
+    <nav class="nav" aria-label="Sections">
+      <button data-go="sec-master" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Jarvis</button>
+      <button data-go="sec-biz"><svg viewBox="0 0 24 24"><path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/></svg>Businesses<span class="count" id="n-biz"></span></button>
+      <button data-go="sec-fin"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 6.5c0-1.9-2.2-3-5-3s-5 1.3-5 3.5 2.2 3 5 3.5 5 1.4 5 3.6-2.2 3.4-5 3.4-5-1.1-5-3"/></svg>Finances</button>
+      <button data-go="sec-act"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>Activity<span class="count" id="n-tasks"></span></button>
+      <button data-go="sec-ctrl"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>CEO Control<span class="count" id="n-pend"></span></button>
+      <button data-go="sec-perf"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M6 16v-5M11 16V7M16 16v-8M20 16v-3"/></svg>Performance</button>
+    </nav>
+    <div class="side-card">
+      <div class="lbl">Voice link</div>
+      <div class="side-note">Press the Jarvis button at the bottom of the screen and just talk. He answers in his own voice.</div>
+    </div>
+    <div class="side-card">
+      <div class="lbl">Signed in</div>
+      <div class="side-note" id="who">—</div>
+      <button class="ghost-btn" id="logout-btn">Log out</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <div class="pill" id="sys-pill"><span class="dot warn" id="sys-dot"></span><span id="sys-text">Connecting</span></div>
+      <div class="clock">
+        <div class="clock-date" id="clk-date">&nbsp;</div>
+        <div class="clock-time" id="clk-time">--:--:--</div>
+      </div>
+      <div class="ceo"><div><b>Rayan</b><small>CEO</small></div><div class="av">R</div></div>
+    </header>
+
+    <div id="offline" class="offline" hidden>The data store isn't answering, so nothing can be saved right now. Reopen the page in a moment.</div>
+
+    <div class="grid">
+      <!-- MASTER AI -->
+      <section class="panel c-master" id="sec-master">
+        <div class="ph"><h2>Jarvis</h2><span class="meta" id="m-updated"></span></div>
+        <div class="mrow">
+          <div class="mico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div>
+          <div><div class="k">Active role</div><div class="v" id="m-role">—</div></div>
+        </div>
+        <div class="mrow">
+          <div class="mico"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div>
+          <div><div class="k">Current activity</div><div class="v" id="m-activity">—</div></div>
+        </div>
+        <div class="mrow">
+          <div class="mico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg></div>
+          <div><div class="k">Objective</div><div class="v" id="m-objective">$1,000 verified net profit</div></div>
+        </div>
+        <div class="mrow">
+          <div class="mico"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="5"/></svg></div>
+          <div style="flex:1"><div class="k">Status · progress to goal</div><div class="v"><span id="m-status">—</span> · <span class="mono" id="m-pct">0%</span></div><div class="bar"><i id="m-bar"></i></div></div>
+        </div>
+      </section>
+
+      <!-- CORE -->
+      <section class="panel c-core" aria-label="AI core">
+        <div class="core-wrap">
+          <canvas id="core" aria-hidden="true"></canvas>
+          <div class="core-text">
+            <div class="core-title">AI EMPIRE</div>
+            <div class="core-sub">MASTER CORE</div>
+            <div class="core-goal" id="core-goal">$0 of $1,000 verified</div>
+          </div>
+          <div class="core-corner tl">Businesses<b id="cc-biz">0 active</b></div>
+          <div class="core-corner tr">Awaiting CEO<b id="cc-pend">0 pending</b></div>
+          <div class="core-corner bl">Open tasks<b id="cc-tasks">0</b></div>
+          <div class="core-corner br">Capital<b id="cc-cap">$0.00</b></div>
+        </div>
+      </section>
+
+      <!-- FEED -->
+      <section class="panel c-feed">
+        <div class="ph"><h2>Live feed</h2><span class="meta"><span class="tag good" style="font-size:8px">Live</span></span></div>
+        <ul class="list feed" id="feed"><li class="empty">Loading the activity log…</li></ul>
+      </section>
+
+      <!-- FINANCE -->
+      <section class="panel c-fin" id="sec-fin">
+        <div class="ph"><h2>Financial center</h2><span class="meta">Verified entries only</span></div>
+        <div class="fin">
+          <div class="ring">
+            <svg viewBox="0 0 170 170" aria-hidden="true">
+              <circle cx="85" cy="85" r="72" fill="none" stroke="rgba(63,212,255,0.12)" stroke-width="12"/>
+              <circle cx="85" cy="85" r="72" fill="none" stroke="rgba(63,212,255,0.25)" stroke-width="1" stroke-dasharray="2 6"/>
+              <circle id="ring-arc" cx="85" cy="85" r="72" fill="none" stroke="#3fd4ff" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 452.4" style="filter: drop-shadow(0 0 6px #3fd4ff); transition: stroke-dasharray .8s ease"/>
+            </svg>
+            <div class="lab"><div class="pct mono" id="f-pct">0%</div><div class="of">of $1,000 goal</div></div>
+          </div>
+          <div class="figs">
+            <div class="fig hero"><div class="lbl">Verified net profit</div><div class="n" id="f-net">$0.00</div></div>
+            <div class="fig"><div class="lbl">Revenue</div><div class="n" id="f-rev">$0.00</div></div>
+            <div class="fig"><div class="lbl">Expenses</div><div class="n" id="f-exp">$0.00</div></div>
+            <div class="fig"><div class="lbl">Available funds</div><div class="n" id="f-avail">$0.00</div></div>
+            <div class="fig"><div class="lbl">Reinvested</div><div class="n" id="f-reinv">$0.00</div></div>
+          </div>
+        </div>
+        <div class="fin-foot" id="f-foot">No transactions recorded yet. Projected or unconfirmed sales never count here.</div>
+        <ul class="list" id="ledger" style="margin-top:10px"></ul>
+        <details class="add" id="add-ledger">
+          <summary>Record a transaction</summary>
+          <form class="form" id="f-ledger">
+            <label>Type<select id="l-type"><option value="revenue">Revenue</option><option value="expense">Expense</option><option value="reinvest">Reinvestment</option></select></label>
+            <label>Amount (USD)<input id="l-amt" type="number" min="0.01" step="0.01" required placeholder="0.00"></label>
+            <label class="full">What was it<input id="l-note" required maxlength="140" placeholder="e.g. Gumroad sale, template pack"></label>
+            <label>Role credited<select id="l-area"><option value="">None</option><option value="research">Research</option><option value="product">Product</option><option value="marketing">Marketing</option></select></label>
+            <label>Date<input id="l-date" type="date" required></label>
+            <label class="check full"><input type="checkbox" id="l-ver"> Verified: I've seen the payout, receipt or bank record</label>
+            <div class="full"><button class="btn" type="submit">Save transaction</button></div>
+          </form>
+        </details>
+      </section>
+
+      <!-- BUSINESS -->
+      <section class="panel c-biz" id="sec-biz">
+        <div class="ph"><h2>Business overview</h2><span class="meta" id="biz-meta"></span></div>
+        <div class="seg" id="biz-seg">
+          <button data-k="all" class="on">All</button><button data-k="business">Businesses</button><button data-k="idea">Ideas</button><button data-k="product">Products</button><button data-k="campaign">Campaigns</button>
+        </div>
+        <ul class="list" id="biz"><li class="empty">Loading…</li></ul>
+        <details class="add">
+          <summary>Add business, idea, product or campaign</summary>
+          <form class="form" id="f-biz">
+            <label class="full">Name<input id="b-name" required maxlength="80"></label>
+            <label>Kind<select id="b-kind"><option value="idea">Idea</option><option value="business">Business</option><option value="product">Product</option><option value="campaign">Campaign</option></select></label>
+            <label>Stage<select id="b-stage"><option value="researching">Researching</option><option value="building">Building</option><option value="live">Live</option><option value="paused">Paused</option><option value="dropped">Dropped</option></select></label>
+            <label class="full">Notes<input id="b-note" maxlength="160"></label>
+            <div class="full"><button class="btn" type="submit">Add</button></div>
+          </form>
+        </details>
+      </section>
+
+      <!-- CEO CONTROL -->
+      <section class="panel c-ctrl" id="sec-ctrl">
+        <div class="ph"><h2>CEO control center</h2><span class="meta" id="ctrl-meta"></span></div>
+        <div class="seg" id="ctrl-seg">
+          <button data-k="pending" class="on">Pending</button><button data-k="approved">Approved</button><button data-k="rejected">Rejected</button><button data-k="all">All</button>
+        </div>
+        <div class="ctrl-list" id="props"><div class="empty">Loading…</div></div>
+        <details class="add">
+          <summary>New proposal</summary>
+          <form class="form" id="f-prop">
+            <label class="full">Proposal<input id="p-title" required maxlength="100"></label>
+            <label>Kind<select id="p-kind"><option value="decision">Decision</option><option value="action">Action</option><option value="spending">Spending</option><option value="publishing">Publishing</option></select></label>
+            <label>Cost (USD)<input id="p-cost" type="number" min="0" step="0.01" value="0"></label>
+            <label class="full">Reasoning<textarea id="p-detail" maxlength="600"></textarea></label>
+            <div class="full"><button class="btn" type="submit">Submit for approval</button></div>
+          </form>
+        </details>
+      </section>
+
+      <!-- ACTIVITY -->
+      <section class="panel c-act" id="sec-act">
+        <div class="ph"><h2>Activity center</h2><span class="meta">Tasks across all roles</span></div>
+        <div class="cols">
+          <div class="col"><h3>Current <span id="n-cur">0</span></h3><ul class="list" id="t-current"></ul></div>
+          <div class="col"><h3>Upcoming <span id="n-up">0</span></h3><ul class="list" id="t-upcoming"></ul></div>
+          <div class="col"><h3>Completed <span id="n-done">0</span></h3><ul class="list" id="t-done"></ul></div>
+        </div>
+        <details class="add">
+          <summary>Add task</summary>
+          <form class="form" id="f-task">
+            <label class="full">Task<input id="t-title" required maxlength="120"></label>
+            <label>Role<select id="t-area"><option value="research">Business researcher</option><option value="product">Product builder</option><option value="marketing">Marketing strategist</option><option value="ceo">CEO</option><option value="ops">Operations</option></select></label>
+            <label>Status<select id="t-status"><option value="current">Current</option><option value="upcoming">Upcoming</option><option value="paused">Paused</option><option value="done">Completed</option></select></label>
+            <div class="full"><button class="btn" type="submit">Add task</button></div>
+          </form>
+        </details>
+      </section>
+
+      <!-- PERFORMANCE -->
+      <section class="panel c-perf" id="sec-perf">
+        <div class="ph"><h2>Performance center</h2><span class="meta">Counted from recorded work</span></div>
+        <div class="perf" id="perf"></div>
+        <div class="fin-foot">Each number is counted from tasks, ventures and verified ledger entries on this page. Nothing is estimated.</div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<elevenlabs-convai agent-id="agent_4401m8fdkc11fyavq8fqkp1cdh9g"></elevenlabs-convai>
+<script src="https://unpkg.com/@elevenlabs/convai-widget-embed" async type="text/javascript"></script>
+
+<div class="gate" id="gate" hidden>
+  <div class="gate-card">
+    <div class="brand-name" style="text-align:center">AI EMPIRE</div>
+    <div class="brand-sub" style="text-align:center;margin-bottom:14px">Command Center · CEO access</div>
+    <form id="cfg-form" class="form" hidden>
+      <p class="full gate-note">One-time setup: connect your private Supabase database. Find both values in Supabase under Project Settings &rarr; API. They're saved only in this browser.</p>
+      <label class="full">Project URL<input id="cfg-url" required placeholder="https://xxxx.supabase.co" autocomplete="off"></label>
+      <label class="full">Publishable (anon) key<input id="cfg-key" required autocomplete="off"></label>
+      <div class="full"><button class="btn" type="submit">Connect</button></div>
+    </form>
+    <form id="auth-form" class="form" hidden>
+      <label class="full">Email<input id="au-email" type="email" required autocomplete="email"></label>
+      <label class="full">Password<input id="au-pass" type="password" required minlength="8" autocomplete="current-password"></label>
+      <div class="full" style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" type="submit" id="au-login">Log in</button>
+        <button class="btn" type="button" id="au-signup" style="background:transparent">Create my account</button>
+      </div>
+      <p class="full gate-note" id="au-msg"></p>
+      <button class="x full" type="button" id="cfg-reset" style="justify-self:start">Change database connection</button>
+    </form>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const use = (n) => (window.claude && typeof window.claude.use === "function") ? window.claude.use(n) : Promise.resolve(null);
+  const GOAL = 1000;
+  const S = { tasks: [], proposals: [], ledger: [], ventures: [], feed: [], master: null, loaded: new Set() };
+  let db = null;
+  let readOnly = false;
+  let bizFilter = "all", ctrlFilter = "pending";
+
+  // ---------- helpers ----------
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
+    return el;
+  }
+  const money = (n) => (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const str = (v) => (v == null ? "" : String(v));
+  const nowIso = () => new Date().toISOString();
+  function when(iso) {
+    const d = new Date(iso); if (isNaN(d)) return "";
+    const diff = (Date.now() - d) / 1000;
+    if (diff < 60) return "just now";
+    if (diff < 3600) return Math.floor(diff / 60) + "m ago";
+    if (diff < 86400) return Math.floor(diff / 3600) + "h ago";
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  }
+  let toastT;
+  function toast(msg) {
+    let t = document.querySelector(".toast");
+    if (!t) { t = h("div", { class: "toast", role: "status" }); document.body.append(t); }
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600);
+  }
+  const ROLE = { research: "Business researcher", product: "Product builder", marketing: "Marketing strategist", ceo: "CEO", ops: "Operations" };
+
+  // ---------- clock ----------
+  function tick() {
+    const d = new Date();
+    $("clk-date").textContent = d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    $("clk-time").textContent = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
+  tick(); setInterval(tick, 1000);
+
+  // ---------- nav ----------
+  document.querySelectorAll(".nav button").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(".nav button").forEach((x) => x.classList.toggle("on", x === b));
+    $(b.dataset.go).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  }));
+  $("l-date").value = new Date().toISOString().slice(0, 10);
+
+  // ---------- finance math ----------
+  function finances() {
+    let rev = 0, exp = 0, reinv = 0, unver = 0;
+    for (const e of S.ledger) {
+      const a = num(e.amount);
+      if (!e.verified) { unver++; continue; }
+      if (e.type === "revenue") rev += a;
+      else if (e.type === "expense") exp += a;
+      else if (e.type === "reinvest") reinv += a;
+    }
+    const net = rev - exp - reinv;
+    return { rev, exp, reinv, net, avail: net, unver };
+  }
+
+  // ---------- render ----------
+  function render() {
+    const f = finances();
+    const pct = Math.max(0, Math.min(100, (f.net / GOAL) * 100));
+    const pctTxt = (pct > 0 && pct < 1 ? pct.toFixed(1) : Math.floor(pct)) + "%";
+
+    // master
+    const m = S.master || {};
+    $("m-role").textContent = str(m.role) || "—";
+    $("m-activity").textContent = str(m.activity) || "—";
+    $("m-objective").textContent = str(m.objective) || "$1,000 verified net profit";
+    $("m-status").textContent = str(m.status) || "—";
+    $("m-updated").textContent = m.updatedAt ? "Updated " + when(m.updatedAt) : "";
+    $("m-pct").textContent = pctTxt;
+    $("m-bar").style.width = pct + "%";
+
+    // finance
+    $("f-net").textContent = money(f.net);
+    $("f-rev").textContent = money(f.rev);
+    $("f-exp").textContent = money(f.exp);
+    $("f-avail").textContent = money(f.avail);
+    $("f-reinv").textContent = money(f.reinv);
+    $("f-pct").textContent = pctTxt;
+    const C = 2 * Math.PI * 72;
+    $("ring-arc").setAttribute("stroke-dasharray", (C * pct / 100).toFixed(1) + " " + C.toFixed(1));
+    $("f-foot").textContent = S.ledger.length === 0
+      ? "No transactions recorded yet. Projected or unconfirmed sales never count here."
+      : `${S.ledger.length} transaction${S.ledger.length === 1 ? "" : "s"} recorded` + (f.unver ? `, ${f.unver} waiting for verification (not counted).` : ". Net profit = revenue − expenses − reinvestment.");
+    const led = $("ledger"); led.replaceChildren();
+    [...S.ledger].sort((a, b) => str(b.date).localeCompare(str(a.date))).slice(0, 6).forEach((e) => {
+      const sign = e.type === "revenue" ? "+" : "−";
+      led.append(h("li", { class: "item" },
+        h("span", { class: "tag " + (e.type === "revenue" ? "good" : e.type === "reinvest" ? "vio" : "bad") }, e.type === "reinvest" ? "Reinvest" : e.type),
+        h("div", { class: "body" }, h("div", { class: "t" }, str(e.note)), h("div", { class: "s" }, str(e.date) + (e.area ? " · " + (ROLE[e.area] || e.area) : "") + (e.verified ? " · verified" : " · not verified"))),
+        h("span", { class: "mono", style: "align-self:center" }, sign + money(num(e.amount)).replace("$", "$")),
+        !e.verified ? h("button", { class: "x", title: "Mark verified", onclick: () => upd("ledger/" + e.id, { verified: true }, "Marked verified: " + str(e.note)) }, "Verify") : null,
+        confirmDelete("ledger/" + e.id, "Deleted transaction: " + str(e.note))
+      ));
+    });
+
+    // ventures
+    const ven = S.ventures.filter((v) => bizFilter === "all" || v.kind === bizFilter);
+    const bz = $("biz"); bz.replaceChildren();
+    if (!ven.length) bz.append(h("li", { class: "empty" }, S.loaded.has("ventures") ? (bizFilter === "all" ? "No businesses yet. Research is paused until setup is done; ideas will land here." : "Nothing in this category yet.") : "Loading…"));
+    ven.forEach((v) => {
+      const stageCls = { live: "good", building: "", researching: "vio", paused: "warn", dropped: "dim" }[v.stage] ?? "";
+      bz.append(h("li", { class: "item" },
+        h("div", { class: "body" }, h("div", { class: "t" }, str(v.name)), h("div", { class: "s" }, [str(v.kind), str(v.note)].filter(Boolean).join(" · "))),
+        h("span", { class: "tag " + stageCls }, str(v.stage) || "idea"),
+        confirmDelete("ventures/" + v.id, "Removed: " + str(v.name))
+      ));
+    });
+    const activeBiz = S.ventures.filter((v) => (v.kind === "business" || v.kind === "product") && (v.stage === "live" || v.stage === "building")).length;
+    $("biz-meta").textContent = `${S.ventures.length} tracked`;
+    $("n-biz").textContent = S.ventures.length || "";
+
+    // proposals
+    const pending = S.proposals.filter((p) => p.status === "pending");
+    $("n-pend").textContent = pending.length || "";
+    $("ctrl-meta").textContent = `${pending.length} awaiting you`;
+    const pl = S.proposals.filter((p) => ctrlFilter === "all" || p.status === ctrlFilter)
+      .sort((a, b) => str(b.decidedAt || b.createdAt).localeCompare(str(a.decidedAt || a.createdAt)));
+    const pr = $("props"); pr.replaceChildren();
+    if (!pl.length) pr.append(h("div", { class: "empty" }, !S.loaded.has("proposals") ? "Loading…" : ctrlFilter === "pending" ? "Nothing needs your approval right now." : "None yet."));
+    pl.forEach((p) => {
+      const cost = num(p.cost);
+      const tagCls = p.status === "approved" ? "good" : p.status === "rejected" ? "bad" : "warn";
+      pr.append(h("div", { class: "prop" + (p.status === "pending" ? " pending" : "") },
+        h("div", { class: "row" },
+          h("span", { class: "tag vio" }, str(p.kind) || "decision"),
+          h("div", { class: "t" }, str(p.title)),
+          h("span", { class: "tag " + tagCls }, str(p.status))),
+        p.detail ? h("div", { class: "d" }, str(p.detail)) : h("div", { style: "height:8px" }),
+        h("div", { class: "row" },
+          h("span", { class: "s mono", style: "font-size:11px;color:var(--ink-dim)" }, (cost > 0 ? "Cost " + money(cost) : "No cost") + " · " + (p.decidedAt ? "decided " + when(p.decidedAt) : "raised " + when(p.createdAt))),
+          h("div", { class: "acts", style: "margin-left:auto" },
+            p.status === "pending" ? [
+              h("button", { class: "btn sm ok", onclick: () => decide(p, "approved") }, "Approve"),
+              h("button", { class: "btn sm no", onclick: () => decide(p, "rejected") }, "Reject")
+            ] : h("button", { class: "x", onclick: () => decide(p, "pending") }, "Reopen")
+          ))
+      ));
+    });
+
+    // tasks
+    const groups = { current: [], upcoming: [], done: [] };
+    for (const t of S.tasks) {
+      const g = t.status === "done" ? "done" : t.status === "upcoming" ? "upcoming" : "current";
+      groups[g].push(t);
+    }
+    const order = (a, b) => str(b.updatedAt).localeCompare(str(a.updatedAt));
+    [["current", "t-current", "n-cur"], ["upcoming", "t-upcoming", "n-up"], ["done", "t-done", "n-done"]].forEach(([g, id, nid]) => {
+      const ul = $(id); ul.replaceChildren();
+      $(nid).textContent = groups[g].length;
+      if (!groups[g].length) ul.append(h("li", { class: "empty" }, S.loaded.has("tasks") ? "None" : "…"));
+      groups[g].sort(order).forEach((t) => {
+        const paused = t.status === "paused";
+        ul.append(h("li", { class: "item" },
+          h("div", { class: "body" },
+            h("div", { class: "t" }, str(t.title)),
+            h("div", { class: "s" }, (ROLE[t.area] || str(t.area)) + (paused ? " · paused" : "") + " · " + when(t.updatedAt))),
+          h("div", { class: "task-acts" },
+            g !== "done" ? h("button", { class: "x", title: "Mark complete", onclick: () => upd("tasks/" + t.id, { status: "done", updatedAt: nowIso() }, "Completed: " + str(t.title)) }, "Done") : h("button", { class: "x", title: "Reopen", onclick: () => upd("tasks/" + t.id, { status: "current", updatedAt: nowIso() }, "Reopened: " + str(t.title)) }, "Undo"),
+            g === "upcoming" ? h("button", { class: "x", title: "Start", onclick: () => upd("tasks/" + t.id, { status: "current", updatedAt: nowIso() }, "Started: " + str(t.title)) }, "Start") : null,
+            confirmDelete("tasks/" + t.id, "Deleted task: " + str(t.title)))
+        ));
+      });
+    });
+    const open = groups.current.length + groups.upcoming.length;
+    $("n-tasks").textContent = open || "";
+
+    // feed
+    const fd = $("feed"); fd.replaceChildren();
+    if (!S.feed.length) fd.append(h("li", { class: "empty" }, S.loaded.has("feed") ? "No activity logged yet." : "Loading the activity log…"));
+    S.feed.forEach((e) => {
+      const cls = { money: "good", decision: "vio", warn: "warn", task: "", info: "dim" }[e.kind] ?? "";
+      fd.append(h("li", { class: "item" },
+        h("div", { class: "body" }, h("div", { class: "t", style: "font-weight:500" }, str(e.text)), h("div", { class: "s" }, when(e.at))),
+        h("span", { class: "tag " + cls }, str(e.kind) || "info")));
+    });
+
+    // core corners
+    $("core-goal").textContent = `${money(f.net)} of $1,000 verified`;
+    $("cc-biz").textContent = activeBiz + " active";
+    $("cc-pend").textContent = pending.length + " pending";
+    $("cc-tasks").textContent = String(open);
+    $("cc-cap").textContent = money(f.avail);
+
+    // performance
+    const perf = $("perf"); perf.replaceChildren();
+    const areas = [["research", "Research", "idea"], ["product", "Product", "product"], ["marketing", "Marketing", "campaign"]];
+    for (const [k, label, kind] of areas) {
+      const done = S.tasks.filter((t) => t.area === k && t.status === "done").length;
+      const openN = S.tasks.filter((t) => t.area === k && t.status !== "done").length;
+      const outputs = S.ventures.filter((v) => v.kind === kind || (k === "research" && v.kind === "business" && v.stage === "researching")).length;
+      const outLabel = k === "research" ? "Ideas found" : k === "product" ? "Products" : "Campaigns";
+      const revK = S.ledger.filter((e) => e.verified && e.type === "revenue" && e.area === k).reduce((s, e) => s + num(e.amount), 0);
+      perf.append(pcard(label, ROLE[k], [[done, "Tasks done"], [openN, "Open"], [outputs, outLabel]], revK));
+    }
+    const allDone = S.tasks.filter((t) => t.status === "done").length;
+    const approved = S.proposals.filter((p) => p.status === "approved").length;
+    perf.append(pcard("Overall", "Whole empire", [[allDone, "Tasks done"], [approved, "Approved"], [pctTxt, "To goal"]], f.net, true));
+
+    // status pill
+    const dot = $("sys-dot");
+    if (db) { dot.className = "dot"; $("sys-text").textContent = readOnly ? "Online · view only" : "Online"; }
+  }
+
+  function pcard(title, sub, stats, revenue, isNet) {
+    return h("div", { class: "pcard" },
+      h("div", { class: "hd" }, h("b", null, title), h("span", { class: "lbl", style: "margin-left:auto" }, sub)),
+      h("div", { class: "pstats" }, stats.map(([n, k]) => h("div", null, h("div", { class: "n" }, String(n)), h("div", { class: "k" }, k)))),
+      h("div", { class: "s", style: "margin-top:8px;font-size:11px;color:var(--ink-dim)" }, (isNet ? "Verified net profit " : "Verified revenue credited ") , h("span", { class: "mono", style: "color:var(--cyan-soft)" }, money(revenue))));
+  }
+
+  function confirmDelete(path, logText) {
+    const b = h("button", { class: "x", title: "Delete" }, "✕");
+    let armed = false, t;
+    b.addEventListener("click", () => {
+      if (!armed) { armed = true; b.textContent = "Sure?"; t = setTimeout(() => { armed = false; b.textContent = "✕"; }, 3000); return; }
+      clearTimeout(t); del(path, logText);
+    });
+    return b;
+  }
+
+  // ---------- writes (Supabase: one "items" table, kind = collection) ----------
+  let sb = null, me = null;
+  function guard() {
+    if (!sb || !me) { toast("Can't save: you're not signed in."); return false; }
+    return true;
+  }
+  function onWriteErr(e) { toast("Couldn't save. Check your connection and try again."); console.error(e); }
+  const findRow = (path) => { const [coll, id] = path.split("/"); return (S[coll] || []).find((r) => r.id === id); };
+  async function log(text, kind) {
+    try { await sb.from("items").insert({ kind: "feed", data: { text, kind: kind || "info", at: nowIso() } }); } catch (e) { console.error(e); }
+  }
+  async function add(coll, data, logText, kind) {
+    if (!guard()) return false;
+    const { error } = await sb.from("items").insert({ kind: coll, data });
+    if (error) { onWriteErr(error); return false; }
+    if (logText) await log(logText, kind);
+    await refresh(); return true;
+  }
+  async function upd(path, data, logText, kind) {
+    if (!guard()) return;
+    const row = findRow(path); if (!row) return;
+    const { id, ...cur } = row;
+    const { error } = await sb.from("items").update({ data: { ...cur, ...data } }).eq("id", id);
+    if (error) return onWriteErr(error);
+    if (logText) await log(logText, kind || "task");
+    await refresh();
+  }
+  async function del(path, logText) {
+    if (!guard()) return;
+    const id = path.split("/")[1];
+    const { error } = await sb.from("items").delete().eq("id", id);
+    if (error) return onWriteErr(error);
+    if (logText) await log(logText, "info");
+    await refresh();
+  }
+  function decide(p, status) {
+    const label = status === "pending" ? "Reopened proposal" : status === "approved" ? "CEO approved" : "CEO rejected";
+    upd("proposals/" + p.id, { status, decidedAt: status === "pending" ? null : nowIso() }, `${label}: ${str(p.title)}`, "decision");
+  }
+
+  $("f-ledger").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const amount = Math.round(num($("l-amt").value) * 100) / 100;
+    if (!(amount > 0)) { toast("Enter an amount above zero."); return; }
+    const type = $("l-type").value, note = $("l-note").value.trim(), verified = $("l-ver").checked;
+    const ok = await add("ledger", { type, amount, note, area: $("l-area").value || null, date: $("l-date").value, verified, createdAt: nowIso() },
+      `${verified ? "Recorded" : "Logged (unverified)"} ${type === "reinvest" ? "reinvestment" : type} ${money(amount)}: ${note}`, "money");
+    if (ok) { $("l-amt").value = ""; $("l-note").value = ""; $("l-ver").checked = false; toast("Transaction saved"); }
+  });
+  $("f-biz").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const name = $("b-name").value.trim(); if (!name) return;
+    const kind = $("b-kind").value;
+    const ok = await add("ventures", { name, kind, stage: $("b-stage").value, note: $("b-note").value.trim(), createdAt: nowIso() }, `New ${kind} tracked: ${name}`, "task");
+    if (ok) { $("b-name").value = ""; $("b-note").value = ""; toast("Added"); }
+  });
+  $("f-prop").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const title = $("p-title").value.trim(); if (!title) return;
+    const ok = await add("proposals", { title, kind: $("p-kind").value, cost: Math.max(0, num($("p-cost").value)), detail: $("p-detail").value.trim(), status: "pending", createdAt: nowIso(), decidedAt: null, by: "CEO" }, `Proposal raised: ${title}`, "decision");
+    if (ok) { $("p-title").value = ""; $("p-detail").value = ""; $("p-cost").value = "0"; toast("Proposal submitted"); }
+  });
+  $("f-task").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const title = $("t-title").value.trim(); if (!title) return;
+    const ok = await add("tasks", { title, area: $("t-area").value, status: $("t-status").value, createdAt: nowIso(), updatedAt: nowIso() }, `Task added: ${title}`, "task");
+    if (ok) { $("t-title").value = ""; toast("Task added"); }
+  });
+  function seg(id, set) {
+    $(id).querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+      $(id).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); set(b.dataset.k); render();
+    }));
+  }
+  seg("biz-seg", (k) => { bizFilter = k; });
+  seg("ctrl-seg", (k) => { ctrlFilter = k; });
+
+  // ---------- data ----------
+  render();
+  let refreshing = false;
+  async function refresh() {
+    if (!sb || !me || refreshing) return;
+    refreshing = true;
+    try {
+      const { data, error } = await sb.from("items").select("id, kind, data, created_at").order("created_at", { ascending: true }).limit(2000);
+      if (error) throw error;
+      const by = { tasks: [], proposals: [], ledger: [], ventures: [], feed: [], master: [] };
+      for (const r of data) if (by[r.kind]) by[r.kind].push({ id: r.id, ...(r.data || {}) });
+      S.tasks = by.tasks; S.proposals = by.proposals; S.ledger = by.ledger; S.ventures = by.ventures;
+      S.feed = by.feed.sort((a, b) => str(b.at).localeCompare(str(a.at))).slice(0, 25);
+      S.master = by.master[by.master.length - 1] || null;
+      ["tasks", "proposals", "ledger", "ventures", "feed"].forEach((k) => S.loaded.add(k));
+      db = true; $("offline").hidden = true; render();
+    } catch (e) {
+      console.error(e); $("offline").hidden = false; $("sys-dot").className = "dot bad"; $("sys-text").textContent = "Offline";
+    } finally { refreshing = false; }
+  }
+  setInterval(() => { if (document.visibilityState === "visible") refresh(); }, 20000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refresh(); });
+
+  // ---------- connection + login ----------
+  const CFG_KEY = "aiempire.supabase";
+  const readCfg = () => { try { return JSON.parse(localStorage.getItem(CFG_KEY) || "null"); } catch (e) { return null; } };
+  const gate = $("gate"), cfgForm = $("cfg-form"), authForm = $("auth-form"), msg = $("au-msg");
+  function showGate(which) { gate.hidden = false; cfgForm.hidden = which !== "cfg"; authForm.hidden = which !== "auth"; }
+  async function signedIn(session) {
+    me = session.user; gate.hidden = true;
+    $("who").textContent = me.email || "CEO";
+    await refresh();
+  }
+  async function boot() {
+    const cfg = readCfg();
+    if (!cfg || !window.supabase) { showGate("cfg"); return; }
+    try { sb = window.supabase.createClient(cfg.url, cfg.key); } catch (e) { console.error(e); showGate("cfg"); return; }
+    const { data } = await sb.auth.getSession();
+    if (data && data.session) signedIn(data.session); else showGate("auth");
+    sb.auth.onAuthStateChange((_e, session) => { if (session) signedIn(session); else { me = null; showGate("auth"); } });
+  }
+  cfgForm.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const url = $("cfg-url").value.trim().replace(/\/+$/, ""), key = $("cfg-key").value.trim();
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)) { toast("That doesn't look like a Supabase project URL."); return; }
+    try { localStorage.setItem(CFG_KEY, JSON.stringify({ url, key })); } catch (e) {}
+    $("cfg-key").value = ""; boot();
+  });
+  authForm.addEventListener("submit", async (ev) => {
+    ev.preventDefault(); msg.textContent = "Logging in…";
+    const { error } = await sb.auth.signInWithPassword({ email: $("au-email").value.trim(), password: $("au-pass").value });
+    msg.textContent = error ? "Login failed: " + error.message : ""; $("au-pass").value = "";
+  });
+  $("au-signup").addEventListener("click", async () => {
+    const email = $("au-email").value.trim(), password = $("au-pass").value;
+    if (!email || password.length < 8) { msg.textContent = "Enter your email and a password of at least 8 characters first."; return; }
+    msg.textContent = "Creating your account…";
+    const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+    $("au-pass").value = "";
+    msg.textContent = error ? "Couldn't create account: " + error.message : (data.session ? "" : "Account created. Check your email for a confirmation link, then log in here.");
+  });
+  $("cfg-reset").addEventListener("click", () => { try { localStorage.removeItem(CFG_KEY); } catch (e) {} sb = null; showGate("cfg"); });
+  $("logout-btn").addEventListener("click", () => sb && sb.auth.signOut());
+  boot();
+
+  // ---------- core globe ----------
+  const cv = $("core"), cx = cv.getContext("2d");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const pts = [];
+  for (let i = 0; i < 420; i++) {
+    const y = 1 - (i / 419) * 2, r = Math.sqrt(1 - y * y), th = i * 2.399963;
+    pts.push([Math.cos(th) * r, y, Math.sin(th) * r]);
+  }
+  let rot = 0, W = 0, H = 0, DPR = 1;
+  function size() {
+    const b = cv.getBoundingClientRect(); DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = b.width; H = b.height; cv.width = Math.max(1, W * DPR); cv.height = Math.max(1, H * DPR);
+  }
+  function proj(x, y, z, R, ox, oy, tilt) {
+    const c = Math.cos(rot), s = Math.sin(rot);
+    let X = x * c - z * s, Z = x * s + z * c;
+    const ct = Math.cos(tilt), st = Math.sin(tilt);
+    const Y = y * ct - Z * st; Z = y * st + Z * ct;
+    return [ox + X * R, oy + Y * R, Z];
+  }
+  function draw() {
+    cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    cx.clearRect(0, 0, W, H);
+    const ox = W / 2, oy = H / 2, R = Math.min(W, H) * 0.36, tilt = 0.32;
+    // glow
+    const g = cx.createRadialGradient(ox, oy, R * 0.2, ox, oy, R * 1.5);
+    g.addColorStop(0, "rgba(63,212,255,0.22)"); g.addColorStop(0.6, "rgba(63,212,255,0.05)"); g.addColorStop(1, "rgba(63,212,255,0)");
+    cx.fillStyle = g; cx.beginPath(); cx.arc(ox, oy, R * 1.5, 0, Math.PI * 2); cx.fill();
+    // base rings
+    cx.strokeStyle = "rgba(63,212,255,0.28)"; cx.lineWidth = 1;
+    for (let i = 0; i < 4; i++) { cx.beginPath(); cx.ellipse(ox, oy + R * 1.08, R * (0.6 + i * 0.22), R * (0.1 + i * 0.035), 0, 0, Math.PI * 2); cx.stroke(); }
+    // lat/long lines
+    cx.lineWidth = 0.8;
+    for (let la = -60; la <= 60; la += 30) {
+      const y = Math.sin(la * Math.PI / 180), r = Math.cos(la * Math.PI / 180);
+      cx.beginPath();
+      for (let a = 0; a <= 64; a++) { const t = a / 64 * Math.PI * 2; const [px, py, pz] = proj(Math.cos(t) * r, y, Math.sin(t) * r, R, ox, oy, tilt); cx.strokeStyle = "rgba(63,212,255,0.25)"; a ? cx.lineTo(px, py) : cx.moveTo(px, py); }
+      cx.stroke();
+    }
+    for (let lo = 0; lo < 180; lo += 30) {
+      cx.beginPath();
+      for (let a = 0; a <= 64; a++) { const t = a / 64 * Math.PI * 2; const L = lo * Math.PI / 180; const [px, py] = proj(Math.cos(t) * Math.cos(L), Math.sin(t), Math.cos(t) * Math.sin(L), R, ox, oy, tilt); a ? cx.lineTo(px, py) : cx.moveTo(px, py); }
+      cx.strokeStyle = "rgba(63,212,255,0.18)"; cx.stroke();
+    }
+    // points
+    for (const p of pts) {
+      const [px, py, pz] = proj(p[0], p[1], p[2], R, ox, oy, tilt);
+      const a = (pz + 1) / 2;
+      cx.fillStyle = `rgba(139,230,255,${0.15 + a * 0.75})`;
+      cx.beginPath(); cx.arc(px, py, 0.6 + a * 1.4, 0, Math.PI * 2); cx.fill();
+    }
+    // orbits
+    cx.save(); cx.translate(ox, oy);
+    for (const [rx, ry, ang, sp] of [[1.45, 0.42, -0.35, 1], [1.3, 0.3, 0.5, -1.4]]) {
+      cx.save(); cx.rotate(ang);
+      cx.strokeStyle = "rgba(63,212,255,0.4)"; cx.lineWidth = 1;
+      cx.beginPath(); cx.ellipse(0, 0, R * rx, R * ry, 0, 0, Math.PI * 2); cx.stroke();
+      const t = rot * sp * 1.6;
+      cx.fillStyle = "#bff2ff"; cx.shadowColor = "#3fd4ff"; cx.shadowBlur = 12;
+      cx.beginPath(); cx.arc(Math.cos(t) * R * rx, Math.sin(t) * R * ry, 2.6, 0, Math.PI * 2); cx.fill();
+      cx.shadowBlur = 0; cx.restore();
+    }
+    cx.restore();
+  }
+  function loop() { rot += 0.0035; draw(); requestAnimationFrame(loop); }
+  size(); draw();
+  new ResizeObserver(() => { size(); draw(); }).observe(cv);
+  if (!reduce) requestAnimationFrame(loop);
+
+})();
+</script>
 </body>
 </html>
