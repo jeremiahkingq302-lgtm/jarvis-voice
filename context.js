@@ -1,5 +1,5 @@
 // Lets voice Jarvis see the command center: reads the signed-in CEO's data from Supabase
-// and hands a short summary to the ElevenLabs widget as the {{dashboard}} variable.
+// and keeps a short summary in window.__jarvisDashboard for Jarvis's brain (jarvis.js).
 (function () {
   var KEY = "aiempire.supabase";
   var client = null;
@@ -48,8 +48,6 @@
       var res = await client.from("items").select("kind, data, created_at").order("created_at", { ascending: true }).limit(2000);
       if (res.error) return;
       var text = summarize(res.data || []);
-      var el = document.querySelector("elevenlabs-convai");
-      if (el) el.setAttribute("dynamic-variables", JSON.stringify({ dashboard: text }));
       window.__jarvisDashboard = text;
     } catch (e) { console.error("context.js", e); }
   }
