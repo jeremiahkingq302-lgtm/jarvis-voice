@@ -1,7 +1,7 @@
 // Jarvis voice for the AI Empire command center. 100% free, no ElevenLabs.
 //   Ears:  the browser's speech recognition (Chrome / Edge / Safari).
-//   Brain: Google Gemini (free tier key that Rayan pastes in Settings), with tools to
-//          change the dashboard (actions.js) and search the web (Gemini's Google Search).
+//   Brain: Groq (free key Rayan pastes in Settings; Google Gemini also works), with tools to
+//          change the dashboard (actions.js) and search the web (Groq Compound / Gemini Search).
 //   Mouth: Kokoro voice model running in the browser (kokoro-worker.js), voice bm_george.
 // Keys are saved in Rayan's own private database row (owner-only), never in this file.
 (function () {
@@ -11,7 +11,7 @@
   var VOICES = [["bm_george", "George (British, deep)"], ["bm_fable", "Fable (British)"], ["bm_lewis", "Lewis (British)"], ["bm_daniel", "Daniel (British)"], ["am_michael", "Michael (American)"], ["am_fenrir", "Fenrir (American)"], ["am_puck", "Puck (American)"]];
 
   // ---------- settings ----------
-  var S = { gemini_key: "", tavily_key: "", voice: "bm_george", speed: 1, cpu: false, model: "" };
+  var S = { groq_key: "", gemini_key: "", tavily_key: "", voice: "bm_george", speed: 1, cpu: false, model: "" };
   try { Object.assign(S, JSON.parse(localStorage.getItem(LOCAL) || "{}")); } catch (e) {}
   var sb = null, settingsRowId = null;
   function saveLocal() { try { localStorage.setItem(LOCAL, JSON.stringify(S)); } catch (e) {} }
@@ -35,7 +35,7 @@
     saveLocal();
     var c = await client(); if (!c) return "Saved on this device only (not logged in).";
     var s = await c.auth.getSession(); if (!s.data || !s.data.session) return "Saved on this device only (not logged in).";
-    var data = { gemini_key: S.gemini_key, tavily_key: S.tavily_key, voice: S.voice, speed: S.speed, cpu: S.cpu, model: S.model };
+    var data = { groq_key: S.groq_key, gemini_key: S.gemini_key, tavily_key: S.tavily_key, voice: S.voice, speed: S.speed, cpu: S.cpu, model: S.model };
     var r = settingsRowId ? await c.from("items").update({ data: data }).eq("id", settingsRowId) : await c.from("items").insert({ kind: "jarvis_settings", data: data }).select("id");
     if (r.error) return "Couldn't save to your account: " + r.error.message;
     if (!settingsRowId && r.data && r.data[0]) settingsRowId = r.data[0].id;
@@ -85,9 +85,10 @@
     p.innerHTML =
       '<div class="jv-head"><div class="jv-title">JARVIS</div><button class="jv-ib" data-k="set" type="button">Settings</button><button class="jv-ib" data-k="close" type="button">Close</button></div>' +
       '<div class="jv-set" hidden>' +
-      '<div>Jarvis runs free: your browser listens, Google Gemini thinks, and the Kokoro voice speaks on your computer.</div>' +
-      '<label>Gemini API key (free) <input type="password" data-f="gemini_key" autocomplete="off" placeholder="Paste your key here"></label>' +
-      '<div style="font-size:12px;color:#8fb0c9">Get one free at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (Create API key, then copy).</div>' +
+      '<div>Jarvis runs free: your browser listens, Groq thinks, and the Kokoro voice speaks on your computer.</div>' +
+      '<label>Groq API key (free) <input type="password" data-f="groq_key" autocomplete="off" placeholder="Paste your key here (starts with gsk_)"></label>' +
+      '<div style="font-size:12px;color:#8fb0c9">Get one free at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> (Create API Key, then copy).</div>' +
+      '<label>Gemini API key (optional backup) <input type="password" data-f="gemini_key" autocomplete="off" placeholder="Leave empty if you use Groq"></label>' +
       '<label>Voice <select data-f="voice"></select></label>' +
       '<label>Speed <select data-f="speed"><option value="0.9">Slower</option><option value="1">Normal</option><option value="1.1">Faster</option></select></label>' +
       '<label class="row" style="flex-direction:row"><input type="checkbox" data-f="cpu"> Voice on CPU only (use if the voice glitches; slower)</label>' +
@@ -105,12 +106,13 @@
     tab.onclick = function () { b.hidden = false; hide.hidden = false; tab.hidden = true; try { localStorage.removeItem(LOCAL + ".hidden"); } catch (e) {} };
     p.querySelector('[data-k="close"]').onclick = function () { stopConvo(); p.hidden = true; };
     p.querySelector('[data-k="set"]').onclick = function () { fillSettings(); showSet(el.set.hidden); };
-    p.querySelector('[data-k="save"]').onclick = async function () { readSettings(); el.setmsg.textContent = "Saving..."; el.setmsg.textContent = await saveSettings(); if (S.gemini_key) showSet(false); status(S.gemini_key ? "Ready. Press Talk." : "Add your Gemini key in Settings."); };
+    p.querySelector('[data-k="save"]').onclick = async function () { readSettings(); el.setmsg.textContent = "Saving..."; el.setmsg.textContent = await saveSettings(); if (hasKey()) showSet(false); status(hasKey() ? "Ready. Press Talk." : "Add your Groq key in Settings."); };
     p.querySelector('[data-k="test"]').onclick = function () { unlockAudio(); readSettings(); saveLocal(); speak("Hello Rayan. This is how I sound now."); };
     el.mic.onclick = function () { unlockAudio(); if (convo) stopConvo(); else startConvo(); };
     el.input.addEventListener("keydown", function (e) { if (e.key === "Enter" && el.input.value.trim()) { unlockAudio(); var t = el.input.value.trim(); el.input.value = ""; handleUser(t); } });
     try { if (localStorage.getItem(LOCAL + ".hidden")) hide.onclick(); } catch (e) {}
   }
+  function hasKey() { return !!(S.groq_key || S.gemini_key); }
   function showSet(on) { el.set.hidden = !on; el.panel.classList.toggle("setting", !!on); }
   function fillSettings() {
     el.set.querySelectorAll("[data-f]").forEach(function (i) { var k = i.dataset.f; if (i.type === "checkbox") i.checked = !!S[k]; else i.value = S[k] == null ? "" : String(S[k]); });
@@ -126,7 +128,7 @@
     el.panel.hidden = false;
     await loadSettings();
     warmVoice();
-    if (!S.gemini_key) { fillSettings(); showSet(true); status("One-time setup: paste your free Gemini key above, then press Save."); return; }
+    if (!hasKey()) { fillSettings(); showSet(true); status("One-time setup: paste your free Groq key above, then press Save."); return; }
     status("Press Talk and speak, or type below.");
     if (greet && !el.log.childElementCount) { startConvo(true); }
   }
@@ -238,9 +240,9 @@
   }
   function bumpIdle() { clearTimeout(idleTimer); idleTimer = setTimeout(function () { if (convo && !busy) { stopConvo(); status("Paused after 2 minutes of quiet. Press Talk to continue."); } }, 120000); }
   async function startConvo(greet) {
-    if (!S.gemini_key) { openPanel(false); return; }
+    if (!hasKey()) { openPanel(false); return; }
     el.panel.hidden = false; convo = true; bumpIdle(); mode(null);
-    if (greet || !el.log.childElementCount) { add("ai", GREETING); history.push({ role: "model", parts: [{ text: GREETING }] }); busy = true; await speak(GREETING); busy = false; }
+    if (greet || !el.log.childElementCount) { add("ai", GREETING); history.push({ role: "model", parts: [{ text: GREETING }] }); ghist.push({ role: "assistant", content: GREETING }); busy = true; await speak(GREETING); busy = false; }
     listen();
   }
   function stopConvo() { convo = false; clearTimeout(idleTimer); try { if (rec) rec.abort(); } catch (e) {} rec = null; stopSpeaking(); busy = false; mode(null); status("Stopped. Press Talk to start again."); }
@@ -309,6 +311,14 @@
         }
       } catch (e) { console.warn("tavily", e); }
     }
+    if (S.groq_key) {
+      try {
+        var gr = await groq({ model: "groq/compound-mini", messages: [{ role: "user", content: "Search the web and give a short factual answer with the key numbers and the main source websites for: " + q }], max_completion_tokens: 600 });
+        var gm = gr.choices && gr.choices[0] && gr.choices[0].message;
+        if (gm && gm.content) return gm.content;
+      } catch (e) { console.warn("groq search", e); if (!S.gemini_key) return "Web search failed: " + e.message; }
+      if (!S.gemini_key) return "Web search found nothing.";
+    }
     var model = await pickModel();
     var res = await g("models/" + model + ":generateContent", { contents: [{ role: "user", parts: [{ text: "Search the web and give a short factual answer with the key numbers and the main source sites for: " + q }] }], tools: [{ google_search: {} }] });
     var c = res.candidates && res.candidates[0];
@@ -322,7 +332,55 @@
     if (!tools[name]) return "That tool isn't available right now.";
     return await tools[name](args || {});
   }
+  // ---------- brain: Groq (OpenAI-style API) ----------
+  var ghist = [];
+  var GROQ_MODELS = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b"], gModel = 0;
+  async function groq(body) {
+    var r = await fetch("https://api.groq.com/openai/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + S.groq_key }, body: JSON.stringify(body) });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) { var err = new Error((j.error && j.error.message) || ("HTTP " + r.status)); err.status = r.status; err.code = j.error && j.error.code; throw err; }
+    return j;
+  }
+  function lowerTypes(o) {
+    if (Array.isArray(o)) return o.map(lowerTypes);
+    if (!o || typeof o !== "object") return o;
+    var n = {}; Object.keys(o).forEach(function (k) { n[k] = k === "type" && typeof o[k] === "string" ? o[k].toLowerCase() : lowerTypes(o[k]); }); return n;
+  }
+  var GTOOLS = null;
+  async function thinkGroq(userText) {
+    if (!GTOOLS) GTOOLS = DECLS.map(function (d) { return { type: "function", "function": lowerTypes(d) }; });
+    ghist.push({ role: "user", content: userText });
+    if (ghist.length > 40) ghist = ghist.slice(-40);
+    while (ghist.length && ghist[0].role !== "user") ghist.shift();
+    var retried = false;
+    for (var round = 0; round < 6; round++) {
+      var model = GROQ_MODELS[gModel];
+      var body = { model: model, messages: [{ role: "system", content: systemPrompt() }].concat(ghist), tools: GTOOLS, tool_choice: "auto", temperature: 0.6, max_completion_tokens: 700 };
+      if (/gpt-oss/.test(model)) body.reasoning_effort = "low";
+      var res;
+      try { res = await groq(body); }
+      catch (e) {
+        if ((e.status === 404 || e.status === 429 || /decommission|does not exist|not found/i.test(e.message)) && gModel < GROQ_MODELS.length - 1) { gModel++; round--; continue; }
+        if (e.code === "tool_use_failed" && !retried) { retried = true; round--; continue; }
+        throw e;
+      }
+      var msg = res.choices && res.choices[0] && res.choices[0].message;
+      if (!msg) return "Sorry, I didn't get an answer back. Try again.";
+      var calls = msg.tool_calls || [];
+      ghist.push(calls.length ? { role: "assistant", content: msg.content || "", tool_calls: calls } : { role: "assistant", content: msg.content || "" });
+      if (!calls.length) return String(msg.content || "").trim() || "Done.";
+      status("Working on it...");
+      for (var i = 0; i < calls.length; i++) {
+        var fc = calls[i]["function"] || {}, args = {}, out;
+        try { args = JSON.parse(fc.arguments || "{}"); } catch (e) {}
+        try { out = await runTool(fc.name, args); } catch (e) { out = "Failed: " + e.message; }
+        ghist.push({ role: "tool", tool_call_id: calls[i].id, content: String(out) });
+      }
+    }
+    return "That took too many steps. Can you say it another way?";
+  }
   async function think(userText) {
+    if (S.groq_key) return await thinkGroq(userText);
     var model = await pickModel();
     history.push({ role: "user", parts: [{ text: userText }] });
     if (history.length > 40) history = history.slice(-40);
@@ -355,7 +413,7 @@
     return "That took too many steps. Can you say it another way?";
   }
   async function handleUser(text) {
-    if (!S.gemini_key) { openPanel(false); return; }
+    if (!hasKey()) { openPanel(false); return; }
     stopSpeaking();
     try { if (rec) rec.abort(); } catch (e) {}
     busy = true; add("me", text); mode("thinking"); status("Thinking...");
@@ -364,7 +422,7 @@
     catch (e) {
       console.error(e);
       reply = e.status === 429 ? "I've hit the free limit for a moment. Give me a minute and ask again." :
-        (e.status === 400 || e.status === 403) && /key/i.test(e.message) ? "My Gemini key isn't working. Check it in Settings." : "Something went wrong reaching my brain: " + e.message;
+        (e.status === 400 || e.status === 401 || e.status === 403) && /key/i.test(e.message) ? "My " + (S.groq_key ? "Groq" : "Gemini") + " key isn't working. Check it in Settings." : "Something went wrong reaching my brain: " + e.message;
     }
     add("ai", reply);
     status(convo ? "Speaking..." : "");
@@ -377,7 +435,7 @@
   function boot() {
     build();
     // Preload the voice on computers so the first answer is quick (phones load it when opened).
-    if (!/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) setTimeout(function () { loadSettings().then(function () { if (S.gemini_key) warmVoice(); }); }, 4000);
+    if (!/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) setTimeout(function () { loadSettings().then(function () { if (hasKey()) warmVoice(); }); }, 4000);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
   window.__jarvis = { speak: speak, think: function (t) { return think(t); }, settings: S };
