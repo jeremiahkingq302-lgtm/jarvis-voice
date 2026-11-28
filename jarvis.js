@@ -1,7 +1,7 @@
 // Jarvis voice for the AI Empire command center. 100% free, no ElevenLabs.
 //   Ears:  the browser's speech recognition (Chrome / Edge / Safari).
 //   Brain: Google Gemini (free tier key that Rayan pastes in Settings), with tools to
-//          change the dashboard (actions.js) and search the web (Gemini Google Search, or Tavily).
+//          change the dashboard (actions.js) and search the web (Gemini's Google Search).
 //   Mouth: Kokoro voice model running in the browser (kokoro-worker.js), voice bm_george.
 // Keys are saved in Rayan's own private database row (owner-only), never in this file.
 (function () {
@@ -11,7 +11,7 @@
   var VOICES = [["bm_george", "George (British, deep)"], ["bm_fable", "Fable (British)"], ["bm_lewis", "Lewis (British)"], ["bm_daniel", "Daniel (British)"], ["am_michael", "Michael (American)"], ["am_fenrir", "Fenrir (American)"], ["am_puck", "Puck (American)"]];
 
   // ---------- settings ----------
-  var S = { gemini_key: "", tavily_key: "", voice: "bm_george", speed: 1, gpu: false, model: "" };
+  var S = { gemini_key: "", tavily_key: "", voice: "bm_george", speed: 1, cpu: false, model: "" };
   try { Object.assign(S, JSON.parse(localStorage.getItem(LOCAL) || "{}")); } catch (e) {}
   var sb = null, settingsRowId = null;
   function saveLocal() { try { localStorage.setItem(LOCAL, JSON.stringify(S)); } catch (e) {} }
@@ -35,7 +35,7 @@
     saveLocal();
     var c = await client(); if (!c) return "Saved on this device only (not logged in).";
     var s = await c.auth.getSession(); if (!s.data || !s.data.session) return "Saved on this device only (not logged in).";
-    var data = { gemini_key: S.gemini_key, tavily_key: S.tavily_key, voice: S.voice, speed: S.speed, gpu: S.gpu, model: S.model };
+    var data = { gemini_key: S.gemini_key, tavily_key: S.tavily_key, voice: S.voice, speed: S.speed, cpu: S.cpu, model: S.model };
     var r = settingsRowId ? await c.from("items").update({ data: data }).eq("id", settingsRowId) : await c.from("items").insert({ kind: "jarvis_settings", data: data }).select("id");
     if (r.error) return "Couldn't save to your account: " + r.error.message;
     if (!settingsRowId && r.data && r.data[0]) settingsRowId = r.data[0].id;
@@ -88,10 +88,9 @@
       '<div>Jarvis runs free: your browser listens, Google Gemini thinks, and the Kokoro voice speaks on your computer.</div>' +
       '<label>Gemini API key (free) <input type="password" data-f="gemini_key" autocomplete="off" placeholder="Paste your key here"></label>' +
       '<div style="font-size:12px;color:#8fb0c9">Get one free at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (Create API key, then copy).</div>' +
-      '<label>Tavily key (optional, for web search) <input type="password" data-f="tavily_key" autocomplete="off" placeholder="Leave empty to use Google Search"></label>' +
       '<label>Voice <select data-f="voice"></select></label>' +
       '<label>Speed <select data-f="speed"><option value="0.9">Slower</option><option value="1">Normal</option><option value="1.1">Faster</option></select></label>' +
-      '<label class="row" style="flex-direction:row"><input type="checkbox" data-f="gpu"> Use graphics card for the voice (faster on some PCs, bigger first download)</label>' +
+      '<label class="row" style="flex-direction:row"><input type="checkbox" data-f="cpu"> Voice on CPU only (use if the voice glitches; slower)</label>' +
       '<div class="row"><button class="jv-ib" data-k="save" type="button">Save</button><button class="jv-ib" data-k="test" type="button">Test voice</button></div>' +
       '<div data-k="setmsg" style="font-size:12px;color:#3ee6a8"></div></div>' +
       '<div class="jv-status"></div><div class="jv-log"></div>' +
@@ -143,19 +142,21 @@
       worker = new Worker("kokoro-worker.js", { type: "module" });
       worker.onmessage = function (e) {
         var m = e.data;
-        if (m.type === "progress") { if (!wReady) status("Loading Jarvis's voice (first time only): " + m.pct + "%"); }
+        if (m.type === "progress") { if (!wReady) status("Loading Jarvis's voice (big download the first time only): " + m.pct + "%"); }
         else if (m.type === "ready") { wReady = true; if (/Loading Jarvis/.test(el.status.textContent)) status(convo ? "Listening..." : "Voice ready."); }
         else if (m.type === "audio" || m.type === "error") { var j = jobs[m.id]; delete jobs[m.id]; if (j) (m.type === "audio" ? j.ok(m) : j.no(new Error(m.message))); else if (m.type === "error") console.error("kokoro", m.message); }
       };
       worker.onerror = function (e) { console.error("kokoro worker", e); wFailed = true; Object.keys(jobs).forEach(function (k) { var j = jobs[k]; delete jobs[k]; j.no(new Error("voice failed")); }); };
-      worker.postMessage({ type: "load", device: S.gpu ? "webgpu" : "wasm" });
+      worker.postMessage({ type: "load", device: device() });
     } catch (e) { console.error(e); wFailed = true; }
   }
+  // Graphics card (WebGPU) is about 10x faster than CPU on most PCs; CPU is the fallback.
+  function device() { return (!S.cpu && navigator.gpu) ? "webgpu" : "wasm"; }
   function synth(text) {
     return new Promise(function (ok, no) {
       if (!worker || wFailed) return no(new Error("voice unavailable"));
       var id = ++jobId; jobs[id] = { ok: ok, no: no };
-      worker.postMessage({ type: "speak", id: id, text: text, voice: S.voice || "bm_george", speed: Number(S.speed) || 1, device: S.gpu ? "webgpu" : "wasm" });
+      worker.postMessage({ type: "speak", id: id, text: text, voice: S.voice || "bm_george", speed: Number(S.speed) || 1, device: device() });
     });
   }
   function playPCM(m, gen) {
