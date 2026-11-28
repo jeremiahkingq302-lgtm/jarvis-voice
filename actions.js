@@ -1,5 +1,5 @@
 // Lets voice Jarvis change the command center when Rayan asks.
-// Registers ElevenLabs "client tools" on the talk widget; each one writes to Rayan's own
+// Exposes tools on window.__jarvisTools (used by jarvis.js); each one writes to Rayan's own
 // Supabase rows (same "items" table the dashboard uses), logs it in the feed, and refreshes.
 // Money rule: ledger entries Jarvis adds are always UNVERIFIED. Only Rayan's Verify click counts them.
 (function () {
@@ -171,16 +171,5 @@
     })
   };
 
-  window.__jarvisTools = tools; // for testing in the console
-  function attach(el) {
-    if (!el || el.__jarvisTools) return;
-    el.__jarvisTools = true;
-    el.addEventListener("elevenlabs-convai:call", function (ev) {
-      ev.detail.config.clientTools = Object.assign({}, ev.detail.config.clientTools || {}, tools);
-    });
-  }
-  function scan() { attach(document.querySelector("elevenlabs-convai")); }
-  document.addEventListener("DOMContentLoaded", scan);
-  scan();
-  setTimeout(scan, 1500);
+  window.__jarvisTools = tools;
 })();
