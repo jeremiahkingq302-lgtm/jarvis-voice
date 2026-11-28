@@ -1,7 +1,7 @@
 // Jarvis voice for the AI Empire command center. 100% free, no ElevenLabs.
 //   Ears:  the browser's speech recognition (Chrome / Edge / Safari).
 //   Brain: Groq (free key Rayan pastes in Settings; Google Gemini also works), with tools to
-//          change the dashboard (actions.js) and search the web (Groq Compound / Gemini Search).
+//          change the dashboard (actions.js) and search the web (Groq browser search / Gemini Search).
 //   Mouth: Kokoro voice model running in the browser (kokoro-worker.js), voice bm_george.
 // Keys are saved in Rayan's own private database row (owner-only), never in this file.
 (function () {
@@ -313,9 +313,10 @@
     }
     if (S.groq_key) {
       try {
-        var gr = await groq({ model: "groq/compound-mini", messages: [{ role: "user", content: "Search the web and give a short factual answer with the key numbers and the main source websites for: " + q }], max_completion_tokens: 600 });
+        var sq = { messages: [{ role: "user", content: "Search the web and give a short factual answer with the key numbers and the main source websites for: " + q }], tools: [{ type: "browser_search" }], reasoning_effort: "low", max_completion_tokens: 1500 }, gr;
+        try { gr = await groq(Object.assign({ model: "openai/gpt-oss-120b" }, sq)); } catch (e1) { gr = await groq(Object.assign({ model: "openai/gpt-oss-20b" }, sq)); }
         var gm = gr.choices && gr.choices[0] && gr.choices[0].message;
-        if (gm && gm.content) return gm.content;
+        if (gm && gm.content) return String(gm.content).replace(/\u3010[^\u3011]*\u3011/g, "");
       } catch (e) { console.warn("groq search", e); if (!S.gemini_key) return "Web search failed: " + e.message; }
       if (!S.gemini_key) return "Web search found nothing.";
     }
@@ -334,7 +335,7 @@
   }
   // ---------- brain: Groq (OpenAI-style API) ----------
   var ghist = [];
-  var GROQ_MODELS = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b"], gModel = 0;
+  var GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"], gModel = 0;
   async function groq(body) {
     var r = await fetch("https://api.groq.com/openai/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + S.groq_key }, body: JSON.stringify(body) });
     var j = await r.json().catch(function () { return {}; });
