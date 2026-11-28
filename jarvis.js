@@ -353,7 +353,7 @@
     ghist.push({ role: "user", content: userText });
     if (ghist.length > 40) ghist = ghist.slice(-40);
     while (ghist.length && ghist[0].role !== "user") ghist.shift();
-    var retried = false;
+    var retried = false; gModel = 0;
     for (var round = 0; round < 6; round++) {
       var model = GROQ_MODELS[gModel];
       var body = { model: model, messages: [{ role: "system", content: systemPrompt() }].concat(ghist), tools: GTOOLS, tool_choice: "auto", temperature: 0.6, max_completion_tokens: 700 };
@@ -375,7 +375,7 @@
         var fc = calls[i]["function"] || {}, args = {}, out;
         try { args = JSON.parse(fc.arguments || "{}"); } catch (e) {}
         try { out = await runTool(fc.name, args); } catch (e) { out = "Failed: " + e.message; }
-        ghist.push({ role: "tool", tool_call_id: calls[i].id, content: String(out) });
+        ghist.push({ role: "tool", tool_call_id: calls[i].id, content: String(out).slice(0, 2500) });
       }
     }
     return "That took too many steps. Can you say it another way?";
