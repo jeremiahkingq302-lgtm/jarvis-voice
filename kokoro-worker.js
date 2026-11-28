@@ -16,6 +16,9 @@ function load(device) {
       if (p && p.status === "progress" && p.file && /\.onnx$/.test(p.file)) postMessage({ type: "progress", pct: Math.round(p.progress || 0) });
     }
   }).then(function (t) {
+    // One silent warm-up line so Jarvis's first real answer isn't slow.
+    return t.generate("Ready.", { voice: "bm_george" }).catch(function () {}).then(function () { return t; });
+  }).then(function (t) {
     tts = t;
     postMessage({ type: "ready", device: useGpu ? "webgpu" : "wasm" });
     return t;
